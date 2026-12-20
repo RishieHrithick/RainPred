@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Dhoop (धूप) – where will the winter sun land?</title>
+  <title>Dhoop – where will the winter sun land?</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <style>
     :root {
@@ -21,7 +22,11 @@
       --mut: #9db0ca;
       --warn: #fb923c;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -29,6 +34,7 @@
       color: var(--txt);
       min-height: 100vh;
     }
+
     header {
       padding: 18px 22px 14px;
       border-bottom: 1px solid var(--line);
@@ -38,25 +44,78 @@
       gap: 12px;
       flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
     .sun-dot {
-      width: 34px; height: 34px; border-radius: 50%;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #fff3b0, var(--amber) 60%, #e07a16);
       box-shadow: 0 0 22px rgba(255, 182, 39, 0.45);
       flex: 0 0 auto;
     }
-    h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
-    h1 span { color: var(--amber); font-weight: 500; font-size: 20px; margin-left: 4px; }
-    header p { margin: 4px 0 0; color: var(--mut); font-size: 14px; max-width: 680px; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      border: 1px solid var(--line); background: var(--bg2); color: var(--mut);
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      letter-spacing: -0.02em;
     }
-    .badge.cache { color: var(--green); border-color: rgba(74, 222, 128, 0.4); background: var(--green-soft); }
-    .badge.live { color: var(--amber); border-color: rgba(255, 182, 39, 0.4); background: var(--amber-soft); }
-    .badge.bedrock { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.4); background: rgba(139, 92, 246, 0.16); }
-    .badge.warn { color: var(--warn); border-color: rgba(251, 146, 60, 0.45); background: rgba(251, 146, 60, 0.12); }
+
+    h1 span {
+      color: var(--amber);
+      font-weight: 500;
+      font-size: 20px;
+      margin-left: 4px;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      color: var(--mut);
+      font-size: 14px;
+      max-width: 680px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: var(--bg2);
+      color: var(--mut);
+    }
+
+    .badge.cache {
+      color: var(--green);
+      border-color: rgba(74, 222, 128, 0.4);
+      background: var(--green-soft);
+    }
+
+    .badge.live {
+      color: var(--amber);
+      border-color: rgba(255, 182, 39, 0.4);
+      background: var(--amber-soft);
+    }
+
+    .badge.bedrock {
+      color: #c4b5fd;
+      border-color: rgba(196, 181, 253, 0.4);
+      background: rgba(139, 92, 246, 0.16);
+    }
+
+    .badge.warn {
+      color: var(--warn);
+      border-color: rgba(251, 146, 60, 0.45);
+      background: rgba(251, 146, 60, 0.12);
+    }
 
     #banner {
       display: none;
@@ -77,7 +136,12 @@
       max-width: 1280px;
       margin: 0 auto;
     }
-    @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+
+    @media (max-width: 920px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
 
     section {
       background: var(--card);
@@ -86,105 +150,314 @@
       padding: 14px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
     }
-    .sec-head {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
-    }
-    .sec-title { font-size: 14px; font-weight: 700; color: var(--txt); letter-spacing: 0.01em; }
-    .sec-sub { font-size: 12px; color: var(--mut); }
 
-    #map { height: 390px; border-radius: 12px; border: 1px solid var(--line); background: #0d192b; }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sec-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--txt);
+      letter-spacing: 0.01em;
+    }
+
+    .sec-sub {
+      font-size: 12px;
+      color: var(--mut);
+    }
+
+    #map {
+      height: 390px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #0d192b;
+    }
+
     .best-pin {
-      width: 22px; height: 22px; border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
       background: rgba(255, 182, 39, 0.9);
       border: 3px solid #fff;
       box-shadow: 0 0 0 6px rgba(255, 182, 39, 0.35), 0 0 18px rgba(255, 182, 39, 0.7);
     }
 
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 10px;
+    }
+
     button {
-      background: var(--amber); color: #1b1200; border: 0; border-radius: 9px;
-      padding: 9px 14px; font-weight: 700; font-size: 13px; cursor: pointer;
+      background: var(--amber);
+      color: #1b1200;
+      border: 0;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
       transition: transform 0.08s ease, opacity 0.15s ease;
     }
-    button:hover { filter: brightness(1.06); }
-    button:active { transform: translateY(1px); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    button:hover {
+      filter: brightness(1.06);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     button.sec {
-      background: var(--bg2); color: var(--txt); border: 1px solid var(--line); font-weight: 600;
+      background: var(--bg2);
+      color: var(--txt);
+      border: 1px solid var(--line);
+      font-weight: 600;
     }
-    button.sec.active { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+
+    button.sec.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-soft);
+    }
+
     button.chip {
-      background: var(--bg2); color: var(--mut); border: 1px solid var(--line);
-      padding: 5px 10px; font-size: 12px; border-radius: 999px; font-weight: 500;
+      background: var(--bg2);
+      color: var(--mut);
+      border: 1px solid var(--line);
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+      font-weight: 500;
     }
-    button.chip:hover { color: var(--txt); border-color: #3a5585; }
 
-    input[type="date"], input[type="text"], #q {
-      padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
-      background: var(--bg2); color: var(--txt); font-size: 13px;
+    button.chip:hover {
+      color: var(--txt);
+      border-color: #3a5585;
     }
-    input[type="range"] { flex: 1; min-width: 120px; accent-color: var(--amber); cursor: pointer; }
-    #q { flex: 1; min-width: 180px; }
-    label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--mut); cursor: pointer; }
 
-    .status { margin: 10px 0 0; font-size: 13px; color: var(--mut); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input[type="date"],
+    input[type="text"],
+    #q {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--bg2);
+      color: var(--txt);
+      font-size: 13px;
+    }
 
-    .canvas-wrap { position: relative; max-width: 480px; margin: 0 auto; }
+    input[type="range"] {
+      flex: 1;
+      min-width: 120px;
+      accent-color: var(--amber);
+      cursor: pointer;
+    }
+
+    #q {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    label.chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      color: var(--mut);
+      cursor: pointer;
+    }
+
+    .status {
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: var(--mut);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
     canvas {
-      width: 100%; height: auto; aspect-ratio: 1 / 1;
-      border-radius: 12px; background: #091220; border: 1px solid var(--line);
-      display: block; cursor: crosshair;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      background: #091220;
+      border: 1px solid var(--line);
+      display: block;
+      cursor: crosshair;
     }
+
     #tip {
-      position: absolute; pointer-events: none; display: none;
-      background: rgba(11, 20, 35, 0.94); border: 1px solid var(--line);
-      color: var(--txt); padding: 6px 9px; border-radius: 8px; font-size: 12px;
-      line-height: 1.35; white-space: nowrap; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      position: absolute;
+      pointer-events: none;
+      display: none;
+      background: rgba(11, 20, 35, 0.94);
+      border: 1px solid var(--line);
+      color: var(--txt);
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.35;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
       z-index: 10;
     }
 
     .legend {
-      display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
-      margin-top: 8px; font-size: 11px; color: var(--mut);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--mut);
     }
-    .lg-item { display: inline-flex; align-items: center; gap: 5px; }
-    .sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+    .lg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .sw {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
 
     .stats {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
     }
-    @media (max-width: 560px) { .stats { grid-template-columns: 1fr; } }
+
+    @media (max-width: 560px) {
+      .stats {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .stat {
-      background: var(--bg2); border: 1px solid var(--line); border-radius: 11px; padding: 10px;
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 10px;
     }
-    .stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mut); }
-    .stat .v { font-size: 16px; font-weight: 700; color: var(--amber); margin-top: 3px; }
-    .stat .s { font-size: 11.5px; color: var(--mut); margin-top: 3px; line-height: 1.35; }
+
+    .stat .k {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--mut);
+    }
+
+    .stat .v {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--amber);
+      margin-top: 3px;
+    }
+
+    .stat .s {
+      font-size: 11.5px;
+      color: var(--mut);
+      margin-top: 3px;
+      line-height: 1.35;
+    }
 
     .timeline {
-      display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin-top: 10px;
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 10px;
     }
+
     .tl-cell {
-      border-radius: 7px; padding: 5px 2px; text-align: center;
-      font-size: 10.5px; border: 1px solid var(--line); background: var(--bg2); color: var(--mut);
+      border-radius: 7px;
+      padding: 5px 2px;
+      text-align: center;
+      font-size: 10.5px;
+      border: 1px solid var(--line);
+      background: var(--bg2);
+      color: var(--mut);
     }
-    .tl-cell.lit { background: rgba(255, 182, 39, 0.22); border-color: rgba(255, 182, 39, 0.55); color: #ffe7ad; }
-    .tl-cell.dry { box-shadow: inset 0 0 0 1.5px var(--green); }
-    .tl-cell .hr { font-weight: 700; }
-    .tl-cell .ic { font-size: 12px; margin: 2px 0; }
+
+    .tl-cell.lit {
+      background: rgba(255, 182, 39, 0.22);
+      border-color: rgba(255, 182, 39, 0.55);
+      color: #ffe7ad;
+    }
+
+    .tl-cell.dry {
+      box-shadow: inset 0 0 0 1.5px var(--green);
+    }
+
+    .tl-cell .hr {
+      font-weight: 700;
+    }
+
+    .tl-cell .ic {
+      font-size: 12px;
+      margin: 2px 0;
+    }
 
     .advisor {
-      margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
+
     #ans-box {
-      margin-top: 9px; padding: 10px 12px; border-radius: 10px;
-      background: var(--bg2); border: 1px solid var(--line); display: none;
+      margin-top: 9px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      display: none;
     }
-    #ans { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--txt); }
-    .ans-meta { margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11px; color: var(--mut); }
+
+    #ans {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--txt);
+    }
+
+    .ans-meta {
+      margin-top: 6px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--mut);
+    }
   </style>
 </head>
+
 <body>
   <header>
     <div>
@@ -194,7 +467,8 @@
           <h1>Dhoop <span>धूप</span></h1>
         </div>
       </div>
-      <p>Pick your building. Dhoop casts real winter shadows from OpenStreetMap footprints to find the best sunny terrace corner and tell you when laundry will dry.</p>
+      <p>Pick your building. Dhoop casts real winter shadows from OpenStreetMap footprints to find the best sunny
+        terrace corner and tell you when laundry will dry.</p>
     </div>
     <div id="perf-badge" class="badge" style="display:none"></div>
   </header>
@@ -249,9 +523,12 @@
       <div class="legend">
         <span class="lg-item"><span class="sw" style="background:#ffb627"></span>Direct sun</span>
         <span class="lg-item"><span class="sw" style="background:rgba(44,72,118,0.85)"></span>Shaded</span>
-        <span class="lg-item"><span class="sw" style="background:#26344d;border:1px solid #8ea3c6"></span>Building (darker = taller)</span>
-        <span class="lg-item"><span class="sw" style="border:2px solid #fff;background:rgba(255,182,39,0.75);border-radius:50%"></span>Best spot</span>
-        <span class="lg-item"><span class="sw" style="border:2px solid #60a5fa;border-radius:50%"></span>Clicked pin</span>
+        <span class="lg-item"><span class="sw" style="background:#26344d;border:1px solid #8ea3c6"></span>Building
+          (darker = taller)</span>
+        <span class="lg-item"><span class="sw"
+            style="border:2px solid #fff;background:rgba(255,182,39,0.75);border-radius:50%"></span>Best spot</span>
+        <span class="lg-item"><span class="sw" style="border:2px solid #60a5fa;border-radius:50%"></span>Clicked
+          pin</span>
       </div>
 
       <div class="row">
@@ -279,15 +556,18 @@
       </div>
 
       <div id="tl-wrap" style="display:none">
-        <div style="font-size:11.5px;color:var(--mut);margin-top:10px">Hourly sun, cloud &amp; humidity at the best spot (green outline = estimated dry-by hour)</div>
+        <div style="font-size:11.5px;color:var(--mut);margin-top:10px">Hourly sun, cloud &amp; humidity at the best spot
+          (green outline = estimated dry-by hour)</div>
         <div class="timeline" id="timeline"></div>
       </div>
 
       <div class="advisor">
         <div class="sec-title" style="margin-bottom:6px">3. Ask Dhoop</div>
         <div class="row" style="margin-top:0;margin-bottom:8px">
-          <button class="chip" type="button" data-q="Where should dadi sit tomorrow morning?">Where should dadi sit?</button>
-          <button class="chip" type="button" data-q="When should I hang cotton laundry so it dries?">When will laundry dry?</button>
+          <button class="chip" type="button" data-q="Where should dadi sit tomorrow morning?">Where should dadi
+            sit?</button>
+          <button class="chip" type="button" data-q="When should I hang cotton laundry so it dries?">When will laundry
+            dry?</button>
           <button class="chip" type="button" data-q="What is the best window for vitamin D?">Vitamin D window?</button>
         </div>
         <div class="row" style="margin-top:0">
@@ -306,7 +586,7 @@
   <script>
     // Replace with the ApiUrl output of `sam deploy` (no trailing slash).
     // You can also override temporarily with ?api=https://... in the URL.
-    const DEFAULT_API = "REPLACE_WITH_API_URL";
+    const DEFAULT_API = "https://avkpnp4w93.execute-api.ap-south-1.amazonaws.com";
     const API = (new URLSearchParams(location.search).get("api") || DEFAULT_API).replace(/\/+$/, "");
 
     const $ = id => document.getElementById(id);
@@ -813,4 +1093,5 @@
     }
   </script>
 </body>
+
 </html>
