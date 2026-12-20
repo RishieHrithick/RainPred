@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dhoop (धूप) – where will the winter sun land?</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    :root {
+      --bg: #0b1423;
+      --bg2: #101c31;
+      --card: #14223a;
+      --card-hi: #1a2d4d;
+      --line: #24385b;
+      --amber: #ffb627;
+      --amber-soft: rgba(255, 182, 39, 0.16);
+      --green: #4ade80;
+      --green-soft: rgba(74, 222, 128, 0.15);
+      --blue: #60a5fa;
+      --txt: #eef4fc;
+      --mut: #9db0ca;
+      --warn: #fb923c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top right, #1b2a47 0%, var(--bg) 52%);
+      color: var(--txt);
+      min-height: 100vh;
+    }
+    header {
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .sun-dot {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff3b0, var(--amber) 60%, #e07a16);
+      box-shadow: 0 0 22px rgba(255, 182, 39, 0.45);
+      flex: 0 0 auto;
+    }
+    h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+    h1 span { color: var(--amber); font-weight: 500; font-size: 20px; margin-left: 4px; }
+    header p { margin: 4px 0 0; color: var(--mut); font-size: 14px; max-width: 680px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--line); background: var(--bg2); color: var(--mut);
+    }
+    .badge.cache { color: var(--green); border-color: rgba(74, 222, 128, 0.4); background: var(--green-soft); }
+    .badge.live { color: var(--amber); border-color: rgba(255, 182, 39, 0.4); background: var(--amber-soft); }
+    .badge.bedrock { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.4); background: rgba(139, 92, 246, 0.16); }
+    .badge.warn { color: var(--warn); border-color: rgba(251, 146, 60, 0.45); background: rgba(251, 146, 60, 0.12); }
+
+    #banner {
+      display: none;
+      margin: 12px 18px 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(251, 146, 60, 0.45);
+      background: rgba(251, 146, 60, 0.12);
+      color: #ffd8b5;
+      font-size: 13px;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 16px;
+      padding: 16px 18px 28px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+    .sec-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
+    }
+    .sec-title { font-size: 14px; font-weight: 700; color: var(--txt); letter-spacing: 0.01em; }
+    .sec-sub { font-size: 12px; color: var(--mut); }
+
+    #map { height: 390px; border-radius: 12px; border: 1px solid var(--line); background: #0d192b; }
+    .best-pin {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: rgba(255, 182, 39, 0.9);
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 6px rgba(255, 182, 39, 0.35), 0 0 18px rgba(255, 182, 39, 0.7);
+    }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    button {
+      background: var(--amber); color: #1b1200; border: 0; border-radius: 9px;
+      padding: 9px 14px; font-weight: 700; font-size: 13px; cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:hover { filter: brightness(1.06); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.sec {
+      background: var(--bg2); color: var(--txt); border: 1px solid var(--line); font-weight: 600;
+    }
+    button.sec.active { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+    button.chip {
+      background: var(--bg2); color: var(--mut); border: 1px solid var(--line);
+      padding: 5px 10px; font-size: 12px; border-radius: 999px; font-weight: 500;
+    }
+    button.chip:hover { color: var(--txt); border-color: #3a5585; }
+
+    input[type="date"], input[type="text"], #q {
+      padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+      background: var(--bg2); color: var(--txt); font-size: 13px;
+    }
+    input[type="range"] { flex: 1; min-width: 120px; accent-color: var(--amber); cursor: pointer; }
+    #q { flex: 1; min-width: 180px; }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--mut); cursor: pointer; }
+
+    .status { margin: 10px 0 0; font-size: 13px; color: var(--mut); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .canvas-wrap { position: relative; max-width: 480px; margin: 0 auto; }
+    canvas {
+      width: 100%; height: auto; aspect-ratio: 1 / 1;
+      border-radius: 12px; background: #091220; border: 1px solid var(--line);
+      display: block; cursor: crosshair;
+    }
+    #tip {
+      position: absolute; pointer-events: none; display: none;
+      background: rgba(11, 20, 35, 0.94); border: 1px solid var(--line);
+      color: var(--txt); padding: 6px 9px; border-radius: 8px; font-size: 12px;
+      line-height: 1.35; white-space: nowrap; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .legend {
+      display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
+      margin-top: 8px; font-size: 11px; color: var(--mut);
+    }
+    .lg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+    .stats {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px;
+    }
+    @media (max-width: 560px) { .stats { grid-template-columns: 1fr; } }
+    .stat {
+      background: var(--bg2); border: 1px solid var(--line); border-radius: 11px; padding: 10px;
+    }
+    .stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mut); }
+    .stat .v { font-size: 16px; font-weight: 700; color: var(--amber); margin-top: 3px; }
+    .stat .s { font-size: 11.5px; color: var(--mut); margin-top: 3px; line-height: 1.35; }
+
+    .timeline {
+      display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin-top: 10px;
+    }
+    .tl-cell {
+      border-radius: 7px; padding: 5px 2px; text-align: center;
+      font-size: 10.5px; border: 1px solid var(--line); background: var(--bg2); color: var(--mut);
+    }
+    .tl-cell.lit { background: rgba(255, 182, 39, 0.22); border-color: rgba(255, 182, 39, 0.55); color: #ffe7ad; }
+    .tl-cell.dry { box-shadow: inset 0 0 0 1.5px var(--green); }
+    .tl-cell .hr { font-weight: 700; }
+    .tl-cell .ic { font-size: 12px; margin: 2px 0; }
+
+    .advisor {
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+    }
+    #ans-box {
+      margin-top: 9px; padding: 10px 12px; border-radius: 10px;
+      background: var(--bg2); border: 1px solid var(--line); display: none;
+    }
+    #ans { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--txt); }
+    .ans-meta { margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11px; color: var(--mut); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">
+        <div class="sun-dot" aria-hidden="true"></div>
+        <div>
+          <h1>Dhoop <span>धूप</span></h1>
+        </div>
+      </div>
+      <p>Pick your building. Dhoop casts real winter shadows from OpenStreetMap footprints to find the best sunny terrace corner and tell you when laundry will dry.</p>
+    </div>
+    <div id="perf-badge" class="badge" style="display:none"></div>
+  </header>
+
+  <div id="banner"></div>
+
+  <main>
+    <!-- LEFT: MAP & CONTROLS -->
+    <section>
+      <div class="sec-head">
+        <div>
+          <div class="sec-title">1. Pick your terrace or lawn</div>
+          <div class="sec-sub">Click the map or switch to Satellite view to see actual rooftops</div>
+        </div>
+        <button class="sec" id="layer-toggle" type="button">Satellite view</button>
+      </div>
+
+      <div id="map"></div>
+
+      <div class="row">
+        <span style="font-size:12px;color:var(--mut)">Quick jump:</span>
+        <button class="chip" type="button" data-lat="28.6139" data-lng="77.2090">Delhi</button>
+        <button class="chip" type="button" data-lat="26.9124" data-lng="75.7873">Jaipur</button>
+        <button class="chip" type="button" data-lat="30.7333" data-lng="76.7794">Chandigarh</button>
+        <button class="chip" type="button" data-lat="26.8467" data-lng="80.9462">Lucknow</button>
+      </div>
+
+      <div class="row">
+        <input type="date" id="date" aria-label="Date">
+        <button class="sec" id="loc" type="button">Use my location</button>
+        <button id="go" type="button">Find my dhoop</button>
+      </div>
+
+      <p class="status" id="st">Tap any building on the map, then click "Find my dhoop".</p>
+    </section>
+
+    <!-- RIGHT: SUNLIGHT MAP, TIMELINE, ADVISOR -->
+    <section>
+      <div class="sec-head">
+        <div>
+          <div class="sec-title">2. Sunlight &amp; shadow map (120 m × 120 m)</div>
+          <div class="sec-sub" id="hl">Pick a spot to render hourly shadows</div>
+        </div>
+        <div id="meta-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="cv" width="480" height="480"></canvas>
+        <div id="tip"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg-item"><span class="sw" style="background:#ffb627"></span>Direct sun</span>
+        <span class="lg-item"><span class="sw" style="background:rgba(44,72,118,0.85)"></span>Shaded</span>
+        <span class="lg-item"><span class="sw" style="background:#26344d;border:1px solid #8ea3c6"></span>Building (darker = taller)</span>
+        <span class="lg-item"><span class="sw" style="border:2px solid #fff;background:rgba(255,182,39,0.75);border-radius:50%"></span>Best spot</span>
+        <span class="lg-item"><span class="sw" style="border:2px solid #60a5fa;border-radius:50%"></span>Clicked pin</span>
+      </div>
+
+      <div class="row">
+        <button class="sec" id="play" type="button" disabled>Play</button>
+        <input type="range" id="hr" min="8" max="16" value="12" aria-label="Hour">
+        <label class="chk"><input type="checkbox" id="day" checked> Whole day</label>
+      </div>
+
+      <div class="stats" id="stats" style="display:none">
+        <div class="stat">
+          <div class="k">Best sun spot</div>
+          <div class="v" id="s-win">—</div>
+          <div class="s" id="s-win-sub"></div>
+        </div>
+        <div class="stat">
+          <div class="k">Laundry forecast</div>
+          <div class="v" id="s-dry">—</div>
+          <div class="s" id="s-dry-sub"></div>
+        </div>
+        <div class="stat">
+          <div class="k">Clicked spot</div>
+          <div class="v" id="s-clk">—</div>
+          <div class="s" id="s-clk-sub"></div>
+        </div>
+      </div>
+
+      <div id="tl-wrap" style="display:none">
+        <div style="font-size:11.5px;color:var(--mut);margin-top:10px">Hourly sun, cloud &amp; humidity at the best spot (green outline = estimated dry-by hour)</div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+
+      <div class="advisor">
+        <div class="sec-title" style="margin-bottom:6px">3. Ask Dhoop</div>
+        <div class="row" style="margin-top:0;margin-bottom:8px">
+          <button class="chip" type="button" data-q="Where should dadi sit tomorrow morning?">Where should dadi sit?</button>
+          <button class="chip" type="button" data-q="When should I hang cotton laundry so it dries?">When will laundry dry?</button>
+          <button class="chip" type="button" data-q="What is the best window for vitamin D?">Vitamin D window?</button>
+        </div>
+        <div class="row" style="margin-top:0">
+          <input id="q" type="text" placeholder="Ask: where should dadi sit tomorrow?">
+          <button id="askb" type="button" disabled>Ask Dhoop</button>
+        </div>
+        <div id="ans-box">
+          <p id="ans"></p>
+          <div class="ans-meta"><span id="ans-src" class="badge"></span><span id="ans-note"></span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    // Replace with the ApiUrl output of `sam deploy` (no trailing slash).
+    // You can also override temporarily with ?api=https://... in the URL.
+    const DEFAULT_API = "REPLACE_WITH_API_URL";
+    const API = (new URLSearchParams(location.search).get("api") || DEFAULT_API).replace(/\/+$/, "");
+
+    const $ = id => document.getElementById(id);
+    const cv = $("cv");
+    const ctx = cv.getContext("2d");
+
+    let D = null;        // API /sun payload
+    let W = null;        // Open-Meteo hourly weather
+    let S = null;        // Summary sent to /advise
+    let pos = { lat: 28.6139, lng: 77.2090 };
+    let pinMarker = null;
+    let bestMarker = null;
+    let studyRect = null;
+    let playTimer = null;
+    let satellite = false;
+
+    $("date").value = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+
+    if (API === "REPLACE_WITH_API_URL" || !API.startsWith("http")) {
+      const b = $("banner");
+      b.style.display = "block";
+      b.textContent = "Setup needed: replace REPLACE_WITH_API_URL in web/index.html with your `sam deploy` ApiUrl output (or open with ?api=http://127.0.0.1:3000 for local testing).";
+    }
+
+    // --- Map setup ---
+    const map = L.map("map").setView([pos.lat, pos.lng], 18);
+    const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "© OpenStreetMap"
+    }).addTo(map);
+    const satLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19,
+      attribution: "Tiles © Esri"
+    });
+
+    $("layer-toggle").onclick = () => {
+      satellite = !satellite;
+      if (satellite) {
+        map.removeLayer(osmLayer);
+        satLayer.addTo(map);
+        $("layer-toggle").textContent = "Street view";
+        $("layer-toggle").classList.add("active");
+      } else {
+        map.removeLayer(satLayer);
+        osmLayer.addTo(map);
+        $("layer-toggle").textContent = "Satellite view";
+        $("layer-toggle").classList.remove("active");
+      }
+    };
+
+    function setPos(lat, lng, pan = false) {
+      pos = { lat, lng };
+      if (pinMarker) pinMarker.remove();
+      pinMarker = L.marker([lat, lng]).addTo(map);
+      if (pan) map.setView([lat, lng], 18);
+    }
+
+    map.on("click", e => setPos(e.latlng.lat, e.latlng.lng));
+    setPos(pos.lat, pos.lng);
+
+    document.querySelectorAll("[data-lat]").forEach(btn => {
+      btn.onclick = () => setPos(parseFloat(btn.dataset.lat), parseFloat(btn.dataset.lng), true);
+    });
+
+    $("loc").onclick = () => {
+      if (!navigator.geolocation) return setStatus("Geolocation is not supported in this browser.");
+      setStatus("Getting your location…");
+      navigator.geolocation.getCurrentPosition(
+        p => {
+          setPos(p.coords.latitude, p.coords.longitude, true);
+          setStatus("Location locked. Click \"Find my dhoop\".");
+        },
+        () => setStatus("Location permission denied — tap the map instead.")
+      );
+    };
+
+    function setStatus(text) {
+      $("st").textContent = text;
+    }
+
+    function fmtWin(from, to) {
+      if (from === null || from === undefined) return "No sun";
+      return `${from}:00–${to}:00`;
+    }
+
+    function fmtAllWins(wins, from, to) {
+      if (!wins || !wins.length) return fmtWin(from, to);
+      return wins.map(w => `${w[0]}:00–${w[1]}:00`).join(", ");
+    }
+
+    function stopPlay() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      $("play").textContent = "Play";
+      $("play").classList.remove("active");
+    }
+
+    $("play").onclick = () => {
+      if (!D) return;
+      if (playTimer) return stopPlay();
+      $("day").checked = false;
+      $("play").textContent = "Pause";
+      $("play").classList.add("active");
+      let h = Number($("hr").value);
+      playTimer = setInterval(() => {
+        h = h >= 16 ? 8 : h + 1;
+        $("hr").value = h;
+        draw();
+      }, 650);
+    };
+
+    $("hr").oninput = () => {
+      stopPlay();
+      $("day").checked = false;
+      if (D) draw();
+    };
+    $("day").onchange = () => {
+      stopPlay();
+      if (D) draw();
+    };
+
+    async function fetchWeather() {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${D.lat}&longitude=${D.lon}&hourly=cloud_cover,relative_humidity_2m&timezone=Asia%2FKolkata&start_date=${D.date}&end_date=${D.date}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("weather error");
+        const w = await res.json();
+        W = { c: w.hourly.cloud_cover, h: w.hourly.relative_humidity_2m };
+      } catch (_) {
+        W = null;
+      }
+    }
+
+    function updateMapOverlay() {
+      if (studyRect) studyRect.remove();
+      if (bestMarker) bestMarker.remove();
+      const dLat = D.R / 110540;
+      const dLon = D.R / (111320 * Math.cos(D.lat * Math.PI / 180));
+      studyRect = L.rectangle(
+        [[D.lat - dLat, D.lon - dLon], [D.lat + dLat, D.lon + dLon]],
+        { color: "#ffb627", weight: 1.5, fillColor: "#ffb627", fillOpacity: 0.06, dashArray: "5 4" }
+      ).addTo(map);
+
+      if (D.best && D.best.from !== null) {
+        const icon = L.divIcon({ className: "", html: '<div class="best-pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
+        const surf = D.best.surface === "rooftop" ? `Terrace (~${D.best.heightM} m)` : "Ground level";
+        bestMarker = L.marker([D.best.lat, D.best.lon], { icon })
+          .addTo(map)
+          .bindPopup(`<b>Best dhoop spot</b><br>${fmtWin(D.best.from, D.best.to)} · ${(D.best.minutes / 60).toFixed(1)}h sun<br>${surf}`);
+      }
+    }
+
+    $("go").onclick = async () => {
+      if (!API.startsWith("http")) {
+        setStatus("Configure the API URL in web/index.html first.");
+        return;
+      }
+      stopPlay();
+      $("go").disabled = true;
+      setStatus("Fetching building footprints and casting shadows… (first run ~8–12s)");
+      const clientT0 = performance.now();
+
+      try {
+        const res = await fetch(`${API}/sun?lat=${encodeURIComponent(pos.lat)}&lon=${encodeURIComponent(pos.lng)}&date=${encodeURIComponent($("date").value)}`);
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          setStatus(data.error || `Request failed (${res.status})`);
+          return;
+        }
+        D = data;
+        const clientMs = Math.round(performance.now() - clientT0);
+        await fetchWeather();
+
+        const perf = $("perf-badge");
+        perf.style.display = "inline-flex";
+        if (D.cached) {
+          perf.className = "badge cache";
+          perf.textContent = `DynamoDB cache hit · ${clientMs} ms`;
+        } else {
+          perf.className = "badge live";
+          perf.textContent = `Live OpenStreetMap · ${(clientMs / 1000).toFixed(1)} s`;
+        }
+
+        const chips = $("meta-chips");
+        chips.innerHTML = "";
+        const bChip = document.createElement("span");
+        bChip.className = "badge";
+        bChip.textContent = `${D.buildings.length} buildings`;
+        chips.appendChild(bChip);
+        if (D.estimatedHeights > 0) {
+          const eChip = document.createElement("span");
+          eChip.className = "badge warn";
+          eChip.title = "Buildings without OSM height/level tags default to 9 m (~3 floors).";
+          eChip.textContent = `${D.estimatedHeights} est. heights`;
+          chips.appendChild(eChip);
+        }
+
+        buildSummary();
+        updateMapOverlay();
+        draw();
+        $("play").disabled = false;
+        $("askb").disabled = false;
+        setStatus(`Mapped ${D.buildings.length} nearby buildings. Hover the canvas or press Play to watch shadows move.`);
+      } catch (_) {
+        setStatus("Could not reach the API. Check your API URL, CORS, and network.");
+      } finally {
+        $("go").disabled = false;
+      }
+    };
+
+    function buildSummary() {
+      const b = D.best;
+      const clk = D.clicked || b;
+      let acc = 0;
+      let dryBy = null;
+      const clouds = [];
+      const hums = [];
+      const tl = $("timeline");
+      tl.innerHTML = "";
+
+      D.frames.forEach(f => {
+        const lit = f.grid[b.n] === "1";
+        const c = W ? W.c[f.hour] : 30;
+        const h = W ? W.h[f.hour] : 50;
+        if (lit) {
+          clouds.push(c);
+          hums.push(h);
+          acc += (1 - 0.8 * c / 100) * (1 - Math.max(0, h - 50) / 100);
+          if (dryBy === null && acc >= 3.5) dryBy = f.hour + 1;
+        }
+        const cell = document.createElement("div");
+        cell.className = "tl-cell" + (lit ? " lit" : "") + (dryBy === f.hour + 1 ? " dry" : "");
+        const icon = !lit ? "🌑" : c > 65 ? "☁️" : c > 35 ? "⛅" : "☀️";
+        cell.innerHTML = `<div class="hr">${f.hour}h</div><div class="ic">${icon}</div><div>${W ? c + "%c" : "—"}</div>`;
+        cell.title = `${f.hour}:00–${f.hour + 1}:00 · ${lit ? "Direct sun" : "Shaded"} · Cloud ${W ? c + "%" : "n/a"} · Humidity ${W ? h + "%" : "n/a"}`;
+        tl.appendChild(cell);
+      });
+
+      const avgCloud = clouds.length ? Math.round(clouds.reduce((a, v) => a + v, 0) / clouds.length) : null;
+      const avgHum = hums.length ? Math.round(hums.reduce((a, v) => a + v, 0) / hums.length) : null;
+      const bWin = fmtAllWins(b.windows, b.from, b.to);
+      const cWin = fmtAllWins(clk.windows, clk.from, clk.to);
+      const bSurf = b.surface === "rooftop" ? `Terrace (~${b.heightM} m)` : "Ground level";
+      const cSurf = clk.surface === "rooftop" ? `Terrace (~${clk.heightM} m)` : "Ground level";
+
+      $("stats").style.display = "grid";
+      $("tl-wrap").style.display = "block";
+      $("s-win").textContent = b.from !== null ? fmtWin(b.from, b.to) : "No sun";
+      $("s-win-sub").textContent = `${(b.minutes / 60).toFixed(1)}h total · ${bSurf}`;
+      $("s-dry").textContent = dryBy ? `~${dryBy}:00` : "Window dry";
+      $("s-dry-sub").textContent = avgCloud !== null
+        ? `Avg cloud ${avgCloud}% · humidity ${avgHum}%`
+        : "Weather unavailable (using defaults)";
+      $("s-clk").textContent = clk.from !== null ? fmtWin(clk.from, clk.to) : "Shaded";
+      $("s-clk-sub").textContent = `${(clk.minutes / 60).toFixed(1)}h total · ${cSurf}`;
+
+      S = {
+        date: D.date,
+        window: bWin,
+        sunMinutes: b.minutes,
+        surface: bSurf,
+        clickedWindow: cWin,
+        clickedSunMinutes: clk.minutes,
+        clickedSurface: cSurf,
+        dryBy,
+        avgCloud,
+        avgHumidity: avgHum,
+        bestSpot: { lat: b.lat, lon: b.lon },
+        buildings: D.buildings.length,
+        estimatedHeights: D.estimatedHeights || 0
+      };
+    }
+
+    function draw() {
+      const W_PX = 480;
+      const N = D.N;
+      const R = D.R;
+      const scale = W_PX / (2 * R);
+      const cs = W_PX / N;
+      const h = Number($("hr").value);
+      const wholeDay = $("day").checked;
+      const frame = D.frames[h - 8];
+
+      ctx.clearRect(0, 0, W_PX, W_PX);
+      ctx.fillStyle = "#091220";
+      ctx.fillRect(0, 0, W_PX, W_PX);
+
+      // 1. Sunlight grid
+      for (let j = 0; j < N; j++) {
+        for (let i = 0; i < N; i++) {
+          const n = j * N + i;
+          if (wholeDay) {
+            const frac = D.minutes[n] / 540;
+            const alpha = 0.08 + frac * 0.84;
+            ctx.fillStyle = frac > 0
+              ? `rgba(255, 182, 39, ${alpha.toFixed(2)})`
+              : "rgba(35, 58, 96, 0.55)";
+          } else {
+            ctx.fillStyle = frame.grid[n] === "1"
+              ? "rgba(255, 182, 39, 0.82)"
+              : "rgba(36, 62, 104, 0.62)";
+          }
+          ctx.fillRect(i * cs, j * cs, cs + 0.4, cs + 0.4);
+        }
+      }
+
+      // 2. Building footprints (height-shaded translucent overlay)
+      const maxH = Math.max(12, ...D.buildings.map(b => b.h));
+      D.buildings.forEach(b => {
+        const shade = Math.min(0.65, 0.22 + (b.h / maxH) * 0.42);
+        ctx.fillStyle = `rgba(14, 22, 38, ${shade.toFixed(2)})`;
+        ctx.strokeStyle = b.hEst ? "rgba(155, 178, 212, 0.55)" : "rgba(220, 232, 250, 0.8)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        b.p.forEach((pt, idx) => {
+          const x = (pt[0] + R) * scale;
+          const y = (R - pt[1]) * scale;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // 3. Clicked center marker
+      ctx.strokeStyle = "#60a5fa";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(W_PX / 2, W_PX / 2, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(W_PX / 2 - 11, W_PX / 2);
+      ctx.lineTo(W_PX / 2 + 11, W_PX / 2);
+      ctx.moveTo(W_PX / 2, W_PX / 2 - 11);
+      ctx.lineTo(W_PX / 2, W_PX / 2 + 11);
+      ctx.stroke();
+
+      // 4. Best spot double ring + label
+      if (D.best && D.best.from !== null) {
+        const bi = D.best.n;
+        const bx = (bi % N + 0.5) * cs;
+        const by = (Math.floor(bi / N) + 0.5) * cs;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(bx, by, cs * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffb627";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bx, by, cs * 0.86, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(11, 20, 35, 0.85)";
+        ctx.fillRect(bx - 18, by - cs - 12, 36, 14);
+        ctx.fillStyle = "#ffe08a";
+        ctx.fillText("BEST", bx, by - cs - 2);
+      }
+
+      // 5. Sun path arc & directional ray
+      const arcR = 195;
+      ctx.strokeStyle = "rgba(255, 224, 138, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      let started = false;
+      D.frames.forEach(f => {
+        if (f.alt <= 0) return;
+        const a = f.az * Math.PI / 180;
+        const sx = 240 + Math.sin(a) * arcR;
+        const sy = 240 - Math.cos(a) * arcR;
+        if (!started) { ctx.moveTo(sx, sy); started = true; }
+        else ctx.lineTo(sx, sy);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (!wholeDay && frame.alt > 0) {
+        const a = frame.az * Math.PI / 180;
+        const sx = 240 + Math.sin(a) * arcR;
+        const sy = 240 - Math.cos(a) * arcR;
+        ctx.strokeStyle = "rgba(255, 224, 138, 0.85)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(240, 240);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+        ctx.fillStyle = "#ffb627";
+        ctx.beginPath();
+        ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff7d6";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // 6. Compass labels
+      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const labels = [["N", 240, 14], ["S", 240, 466], ["E", 466, 240], ["W", 14, 240]];
+      labels.forEach(([t, lx, ly]) => {
+        ctx.fillStyle = "rgba(11, 20, 35, 0.72)";
+        ctx.beginPath();
+        ctx.arc(lx, ly, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = t === "N" ? "#ffb627" : "#eef4fc";
+        ctx.fillText(t, lx, ly + 0.5);
+      });
+
+      // 7. Scale bar (30 m)
+      const barPx = 30 * scale;
+      ctx.fillStyle = "rgba(11, 20, 35, 0.75)";
+      ctx.fillRect(14, 444, barPx + 14, 24);
+      ctx.strokeStyle = "#eef4fc";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(21, 460);
+      ctx.lineTo(21 + barPx, 460);
+      ctx.stroke();
+      ctx.fillStyle = "#eef4fc";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("30 m", 21, 452);
+
+      $("hl").textContent = wholeDay
+        ? `Total direct sun on ${D.date} (8:00–17:00)`
+        : `${h}:30 IST · sun ${frame.alt}° high · azimuth ${frame.az}°`;
+    }
+
+    // Hover tooltip on canvas
+    cv.addEventListener("mousemove", e => {
+      if (!D) return;
+      const rect = cv.getBoundingClientRect();
+      const px = (e.clientX - rect.left) * (480 / rect.width);
+      const py = (e.clientY - rect.top) * (480 / rect.height);
+      const i = Math.min(D.N - 1, Math.max(0, Math.floor(px / (480 / D.N))));
+      const j = Math.min(D.N - 1, Math.max(0, Math.floor(py / (480 / D.N))));
+      const n = j * D.N + i;
+      const hrs = (D.minutes[n] / 60).toFixed(1);
+      const meta = D.cells ? D.cells[n] : { s: "g", h: 0 };
+      const surf = meta.s === "r" ? `Terrace (~${meta.h} m)` : "Ground";
+      const h = Number($("hr").value);
+      const status = $("day").checked
+        ? `${hrs}h total sun`
+        : (D.frames[h - 8].grid[n] === "1" ? `Lit at ${h}:30` : `Shaded at ${h}:30`);
+
+      const tip = $("tip");
+      tip.style.display = "block";
+      tip.textContent = `${surf} · ${status} (${hrs}h/day)`;
+      const tx = Math.min(rect.width - 190, Math.max(6, e.clientX - rect.left + 12));
+      const ty = Math.max(6, e.clientY - rect.top - 34);
+      tip.style.left = tx + "px";
+      tip.style.top = ty + "px";
+    });
+    cv.addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+
+    // --- Advisor ---
+    document.querySelectorAll("[data-q]").forEach(btn => {
+      btn.onclick = () => {
+        $("q").value = btn.dataset.q;
+        if (S) askAdvisor();
+      };
+    });
+    $("q").addEventListener("keydown", e => {
+      if (e.key === "Enter" && S) askAdvisor();
+    });
+    $("askb").onclick = () => askAdvisor();
+
+    async function askAdvisor() {
+      if (!S) return;
+      $("askb").disabled = true;
+      $("ans-box").style.display = "block";
+      $("ans").textContent = "Thinking…";
+      $("ans-src").textContent = "";
+      $("ans-src").className = "badge";
+      $("ans-note").textContent = "";
+
+      try {
+        const res = await fetch(`${API}/advise`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ summary: S, question: $("q").value })
+        });
+        const data = await res.json();
+        $("ans").textContent = data.answer || data.error || "No answer returned.";
+        if (data.source === "amazon-bedrock") {
+          $("ans-src").className = "badge bedrock";
+          $("ans-src").textContent = "Amazon Bedrock · Nova Lite";
+        } else {
+          $("ans-src").className = "badge warn";
+          $("ans-src").textContent = "Rule-based fallback";
+          if (data.note) $("ans-note").textContent = "(Enable Nova Lite in Bedrock console)";
+        }
+      } catch (_) {
+        $("ans").textContent = "Could not reach advisor. Check the API URL and Bedrock permissions.";
+      } finally {
+        $("askb").disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
