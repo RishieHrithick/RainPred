@@ -8,8 +8,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 OVERPASS_URLS = (
-    "https://overpass.kumi.systems/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.openstreetmap.fr/api/interpreter",
     "https://overpass-api.de/api/interpreter",
     "https://lz4.overpass-api.de/api/interpreter",
 )
@@ -119,8 +118,31 @@ def parse_elements(elements, lat, lon):
     return out
 
 
+def fetch_buildings_osm_core(lat, lon, rad=160):
+    """Fallback using the official OpenStreetMap v0.6 map API (no Overpass needed)."""
+    d_lat = rad / 110540.0
+    d_lon = rad / (111320.0 * math.cos(math.radians(lat)))
+    bbox = f"{lon - d_lon:.5f},{lat - d_lat:.5f},{lon + d_lon:.5f},{lat + d_lat:.5f}"
+    url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={bbox}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "dhoop-winterhacks/1.0 (+https://github.com/RishieHrithick/RainPred)"},
+    )
+    with urllib.request.urlopen(req, timeout=10) as r:
+        data = json.load(r)
+    els = data.get("elements", [])
+    nodes = {e["id"]: {"lat": e["lat"], "lon": e["lon"]} for e in els if e.get("type") == "node"}
+    building_ways = []
+    for e in els:
+        if e.get("type") == "way" and "building" in e.get("tags", {}):
+            geom = [nodes[nid] for nid in e.get("nodes", []) if nid in nodes]
+            if len(geom) >= 3:
+                building_ways.append({"type": "way", "tags": e.get("tags", {}), "geometry": geom})
+    return parse_elements(building_ways[:300], lat, lon)
+
+
 def fetch_buildings(lat, lon, rad=180):
-    """Real building footprints from OpenStreetMap (Overpass) with mirror fallback."""
+    """Real building footprints from OpenStreetMap (Overpass + OSM core API fallback)."""
     query = f'[out:json][timeout:8];way["building"](around:{rad},{lat},{lon});out geom 250;'
     payload = ("data=" + urllib.parse.quote(query)).encode()
     last_err = None
@@ -132,15 +154,22 @@ def fetch_buildings(lat, lon, rad=180):
                 data=payload,
                 headers={"User-Agent": "dhoop-winterhacks/1.0 (+https://github.com/RishieHrithick/RainPred)"},
             )
-            with urllib.request.urlopen(req, timeout=7) as r:
-                elements = json.load(r)["elements"]
-            break
+            with urllib.request.urlopen(req, timeout=6) as r:
+                raw = json.load(r)
+            if isinstance(raw.get("elements"), list):
+                elements = raw["elements"]
+                break
         except Exception as e:
             print(f"Overpass mirror failed ({url}): {e}")
             last_err = e
-    if elements is None:
-        raise RuntimeError(f"Overpass unavailable: {last_err}")
-    return parse_elements(elements, lat, lon)
+    if elements is not None:
+        return parse_elements(elements, lat, lon)
+    try:
+        print("All Overpass mirrors failed; trying OSM core v0.6 map API...")
+        return fetch_buildings_osm_core(lat, lon, rad=160)
+    except Exception as e:
+        print(f"OSM core API fallback failed: {e}")
+        raise RuntimeError(f"OSM unavailable: {last_err}; core: {e}")
 
 
 def shaded(x, y, h0, own, tan_alt, dx, dy, buildings, reach):
