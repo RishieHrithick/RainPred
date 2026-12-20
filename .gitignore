@@ -1,0 +1,6 @@
+.aws-sam/
+__pycache__/
+*.py[cod]
+.env
+.DS_Store
+samconfig.toml

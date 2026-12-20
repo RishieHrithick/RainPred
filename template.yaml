@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Dhoop - winter sunlight and laundry drying finder (Lambda, API Gateway, DynamoDB, Bedrock)
+
+Parameters:
+  ModelId:
+    Type: String
+    Default: "apac.amazon.nova-lite-v1:0"
+    Description: Bedrock model or inference profile ID (APAC cross-region profile works in ap-south-1).
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 29
+    MemorySize: 1024
+
+Resources:
+  CacheTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: ["Content-Type"]
+
+  DhoopFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Shadow-casting engine (OSM Overpass + DynamoDB cache) and Bedrock advisor
+      CodeUri: src/
+      Handler: app.handler
+      Environment:
+        Variables:
+          TABLE: !Ref CacheTable
+          MODEL_ID: !Ref ModelId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CacheTable
+        - Statement:
+            # Cross-region inference profiles route across APAC regions, hence wildcard region on foundation-model.
+            # Update foundation-model ARN if you override ModelId to a different model family.
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - "arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0"
+                - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${ModelId}"
+      Events:
+        Sun:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /sun
+            Method: GET
+        Advise:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /advise
+            Method: POST
+
+Outputs:
+  ApiUrl:
+    Description: Paste this URL into web/index.html (const API = "...") with no trailing slash
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
+  CacheTableName:
+    Description: DynamoDB cache table name (open in Console to show cached entries during demo)
+    Value: !Ref CacheTable
+  FunctionName:
+    Description: Lambda function name
+    Value: !Ref DhoopFn
