@@ -1,4 +1,4 @@
-# ☀ RainPred — where will the winter sun actually land?
+# ☀ SunPred — where will the winter sun actually land?
 
 In a North-Indian winter, sunshine is a scarce daily resource: dadi's joint pain, vitamin D, wet laundry hanging for three days, damp rooms, and studying on the terrace.
 
