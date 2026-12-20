@@ -741,6 +741,28 @@
       }
     }
 
+    async function fetchOsmFromBrowser(lat, lon) {
+      const q = `[out:json][timeout:10];way["building"](around:180,${lat},${lon});out geom 250;`;
+      const mirrors = [
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass-api.de/api/interpreter",
+        "https://lz4.overpass-api.de/api/interpreter"
+      ];
+      for (const url of mirrors) {
+        try {
+          const r = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: "data=" + encodeURIComponent(q)
+          });
+          if (!r.ok) continue;
+          const j = await r.json();
+          if (Array.isArray(j.elements)) return j.elements;
+        } catch (_) { }
+      }
+      return null;
+    }
+
     $("go").onclick = async () => {
       if (!API.startsWith("http")) {
         setStatus("Configure the API URL in web/index.html first.");
@@ -748,12 +770,28 @@
       }
       stopPlay();
       $("go").disabled = true;
-      setStatus("Fetching building footprints and casting shadows… (first run ~8–12s)");
+      setStatus("Fetching building footprints and casting shadows… (first run ~3–10s)");
       const clientT0 = performance.now();
 
       try {
-        const res = await fetch(`${API}/sun?lat=${encodeURIComponent(pos.lat)}&lon=${encodeURIComponent(pos.lng)}&date=${encodeURIComponent($("date").value)}`);
-        const data = await res.json();
+        const dateVal = $("date").value;
+        let res = await fetch(`${API}/sun?lat=${encodeURIComponent(pos.lat)}&lon=${encodeURIComponent(pos.lng)}&date=${encodeURIComponent(dateVal)}`);
+        let data = await res.json();
+
+        // If Overpass blocked/timed out from Lambda IPs, fetch OSM directly from the browser and relay to Lambda for shadow math + DynamoDB caching.
+        if (res.status === 502) {
+          setStatus("Overpass was slow from AWS Lambda — retrying directly via your browser…");
+          const elements = await fetchOsmFromBrowser(pos.lat, pos.lng);
+          if (elements) {
+            res = await fetch(`${API}/sun`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lat: pos.lat, lon: pos.lng, date: dateVal, elements })
+            });
+            data = await res.json();
+          }
+        }
+
         if (!res.ok || data.error) {
           setStatus(data.error || `Request failed (${res.status})`);
           return;
@@ -1083,7 +1121,7 @@
         } else {
           $("ans-src").className = "badge warn";
           $("ans-src").textContent = "Rule-based fallback";
-          if (data.note) $("ans-note").textContent = "(Enable Nova Lite in Bedrock console)";
+          if (data.note) $("ans-note").textContent = data.note.replace(/^An error occurred \(([^)]+)\)[^:]*:\s*/, "$1: ");
         }
       } catch (_) {
         $("ans").textContent = "Could not reach advisor. Check the API URL and Bedrock permissions.";

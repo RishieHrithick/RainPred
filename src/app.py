@@ -8,8 +8,10 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 OVERPASS_URLS = (
-    "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+    "https://lz4.overpass-api.de/api/interpreter",
 )
 
 SYS_PROMPT = (
@@ -98,27 +100,8 @@ def parse_height(tags):
     return 9.0, True
 
 
-def fetch_buildings(lat, lon, rad=220):
-    """Real building footprints from OpenStreetMap (Overpass) with mirror fallback."""
-    query = f'[out:json][timeout:12];way["building"](around:{rad},{lat},{lon});out geom tags 300;'
-    payload = ("data=" + urllib.parse.quote(query)).encode()
-    last_err = None
-    elements = None
-    for url in OVERPASS_URLS:
-        try:
-            req = urllib.request.Request(
-                url,
-                data=payload,
-                headers={"User-Agent": "dhoop-winterhacks/1.0"},
-            )
-            with urllib.request.urlopen(req, timeout=11) as r:
-                elements = json.load(r)["elements"]
-            break
-        except Exception as e:
-            last_err = e
-    if elements is None:
-        raise RuntimeError(f"Overpass unavailable: {last_err}")
-
+def parse_elements(elements, lat, lon):
+    """Convert raw Overpass JSON elements into local-meter building polygons."""
     kx = 111320 * math.cos(math.radians(lat))
     out = []
     for e in elements:
@@ -134,6 +117,30 @@ def fetch_buildings(lat, lon, rad=220):
             continue
         out.append({"p": pts, "h": h, "hEst": is_est, "b": bbox})
     return out
+
+
+def fetch_buildings(lat, lon, rad=180):
+    """Real building footprints from OpenStreetMap (Overpass) with mirror fallback."""
+    query = f'[out:json][timeout:8];way["building"](around:{rad},{lat},{lon});out geom 250;'
+    payload = ("data=" + urllib.parse.quote(query)).encode()
+    last_err = None
+    elements = None
+    for url in OVERPASS_URLS:
+        try:
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"User-Agent": "dhoop-winterhacks/1.0 (+https://github.com/RishieHrithick/RainPred)"},
+            )
+            with urllib.request.urlopen(req, timeout=7) as r:
+                elements = json.load(r)["elements"]
+            break
+        except Exception as e:
+            print(f"Overpass mirror failed ({url}): {e}")
+            last_err = e
+    if elements is None:
+        raise RuntimeError(f"Overpass unavailable: {last_err}")
+    return parse_elements(elements, lat, lon)
 
 
 def shaded(x, y, h0, own, tan_alt, dx, dy, buildings, reach):
@@ -296,7 +303,8 @@ def advise(body):
         text = res["output"]["message"]["content"][0]["text"].strip()
         return resp(200, {"answer": text, "source": "amazon-bedrock", "model": model_id})
     except Exception as e:
-        return resp(200, {"answer": fallback, "source": "fallback", "note": str(e)[:140]})
+        print(f"Bedrock error ({model_id}): {e}")
+        return resp(200, {"answer": fallback, "source": "fallback", "note": str(e)[:200]})
 
 
 def handler(event, ctx):
@@ -316,6 +324,33 @@ def handler(event, ctx):
         except Exception:
             return resp(400, {"error": "Invalid JSON body"})
         return advise(body)
+
+    if method == "POST" and path.endswith("/sun"):
+        try:
+            body = json.loads(event.get("body") or "{}")
+            lat = round(float(body["lat"]), 3)
+            lon = round(float(body["lon"]), 3)
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError("out of range")
+            date = body.get("date") or (datetime.now(timezone.utc) + timedelta(hours=5.5)).strftime("%Y-%m-%d")
+            datetime.strptime(date, "%Y-%m-%d")
+            elements = body.get("elements")
+            if not isinstance(elements, list) or len(elements) > 350:
+                return resp(400, {"error": "elements list (<=350) required"})
+        except Exception:
+            return resp(400, {"error": "Invalid /sun POST payload"})
+        buildings = parse_elements(elements, lat, lon)
+        out = analyse(lat, lon, date, 5.5, buildings)
+        table = cache_table()
+        if table is not None:
+            try:
+                key = f"{lat}|{lon}|{date}"
+                table.put_item(Item={"pk": key, "data": json.dumps(out), "ttl": int(time.time()) + 7 * 86400})
+            except Exception:
+                pass
+        out["cached"] = False
+        out["elapsedMs"] = round((time.perf_counter() - t0) * 1000)
+        return resp(200, out)
 
     q = event.get("queryStringParameters") or {}
     try:
@@ -347,8 +382,9 @@ def handler(event, ctx):
 
     try:
         buildings = fetch_buildings(lat, lon)
-    except Exception:
-        return resp(502, {"error": "Could not fetch OpenStreetMap building data — try again in a moment."})
+    except Exception as e:
+        print(f"fetch_buildings failed: {e}")
+        return resp(502, {"error": "Could not fetch OpenStreetMap building data — try again in a moment.", "detail": str(e)[:180]})
 
     out = analyse(lat, lon, date, 5.5, buildings)
     if table is not None:

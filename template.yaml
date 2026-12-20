@@ -67,6 +67,12 @@ Resources:
             ApiId: !Ref Api
             Path: /sun
             Method: GET
+        SunPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /sun
+            Method: POST
         Advise:
           Type: HttpApi
           Properties:
